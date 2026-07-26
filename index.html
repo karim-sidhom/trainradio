@@ -53,6 +53,8 @@
   .tag{display:inline-block; padding:2px 6px; border-radius:6px; font-size:11px; font-weight:700;}
   .tag.rumble{background:#123049; color:#7ecbff;}
   .tag.horn{background:#3a2a00; color:var(--gold);}
+  .tag.vib{background:#2a0a3d; color:#e040fb;}
+  .tag.freq{background:#3d0a0a; color:#ff8a80;}
   .empty{text-align:center; color:var(--muted); padding:20px 0;}
   .note{font-size:12px; color:var(--muted); margin-top:8px;}
   #permErr{color:var(--danger); font-size:13px; display:none; margin-top:10px;}
@@ -76,17 +78,137 @@
     <div class="meterLabel"><span>دمدمة السكة (20-250Hz)</span><b id="bassNum">0</b></div>
     <div class="bar"><div class="fill" id="bassBar"></div></div>
     <div class="meterLabel"><span>خط الأساس (baseline)</span><b id="baselineNum">0</b></div>
+    <div class="meterLabel"><span>أقصى قيمة دمدمة رُصدت منذ البدء</span><b id="bassMaxNum">0</b></div>
 
     <div class="statusBig horn" id="hornStatus">لا نفير حالياً</div>
 
     <div class="meterLabel"><span>نفير القطار (300-660Hz)</span><b id="hornNum">0</b></div>
     <div class="bar"><div class="fill horn" id="hornBar"></div></div>
+    <div class="meterLabel"><span>أقصى قيمة نفير رُصدت منذ البدء</span><b id="hornMaxNum">0</b></div>
 
     <div class="note" id="lastDetection">لا يوجد رصد بعد.</div>
   </div>
 
+  <div class="card" id="freqCard" style="display:none">
+    <h3>🎯 مقياس التردد الدقيق (Fréquencemètre)</h3>
+    <div class="thRow">
+      <label>نطاق البحث</label>
+      <select id="freqRange" style="flex:2; background:#0a0f18; color:#e8ecf5; border:1px solid var(--line); border-radius:8px; padding:6px;">
+        <option value="full">كامل المدى (20-5000Hz)</option>
+        <option value="bass">نطاق الدمدمة (20-250Hz)</option>
+        <option value="horn">نطاق النفير (300-660Hz)</option>
+        <option value="custom">مخصص</option>
+      </select>
+    </div>
+    <div class="thRow" id="customRangeRow" style="display:none">
+      <label>من (Hz) — إلى (Hz)</label>
+      <input type="number" id="freqCustomMin" value="20" style="width:80px; background:#0a0f18; color:#fff; border:1px solid var(--line); border-radius:6px; padding:4px;">
+      <input type="number" id="freqCustomMax" value="5000" style="width:80px; background:#0a0f18; color:#fff; border:1px solid var(--line); border-radius:6px; padding:4px;">
+    </div>
+    <div class="statusBig" id="freqBig" style="font-size:28px; color:#fff;">— Hz</div>
+    <div class="meterLabel"><span>شدة الذروة (dBFS)</span><b id="freqDb">—</b></div>
+    <div class="meterLabel"><span>دقة الحاوية (بدون تقريب) / bin resolution</span><b id="binRes">—</b></div>
+    <div class="note" id="freqAlert" style="display:none; color:var(--danger); font-weight:800; margin-top:6px; text-align:center; padding:8px; border:1px solid var(--danger); border-radius:8px;"></div>
+    <div class="note">التردد يُحسب بتقنية "الاستيفاء القطعي المكافئ" (parabolic interpolation) حول أقوى حاوية FFT، فيعطي دقة أفضل من مجرد دقة الحاوية الخام. إذا الشدة (dBFS) ضعيفة جداً (أقل من ‎-55) فالقراءة غير موثوقة — راجعها كضجيج.</div>
+  </div>
+
+  <div class="card" id="vibCard" style="display:none">
+    <h3>📳 مؤشر الاهتزاز الفائق الدقة (مضخَّم أسياً بضجيج &gt;500Hz)</h3>
+    <div class="statusBig" id="vibStatus" style="color:#fff;">🎚️ هادئ</div>
+    <div class="meterLabel"><span>الاهتزاز الأساسي الدقيق (5-120Hz، سعة خطية)</span><b id="vibBaseNum">0</b></div>
+    <div class="meterLabel"><span>ضجيج عالي التردد (&gt;500Hz، سعة خطية)</span><b id="vibHighNum">0</b></div>
+    <div class="meterLabel"><span>معامل التضخيم الأسي e^(K·ضجيج)</span><b id="vibAmpNum">×1</b></div>
+    <div class="meterLabel"><span>المؤشر النهائي المضخَّم</span><b id="vibFinalNum">0</b></div>
+    <div class="bar"><div class="fill" id="vibBar" style="background:linear-gradient(90deg,#4a148c,#e040fb);"></div></div>
+    <div class="note">هذا المؤشر شديد الحساسية بقصد: الاهتزاز الأساسي (منخفض جداً، 5-120Hz) لا يُجمع مع الضجيج العالي بل يُضخَّم به أسياً. يعني حضور ضجيج معدني/صرير فوق 500Hz (عجلات على القضبان، احتكاك) يفجّر القيمة النهائية بسرعة، بينما اهتزاز خافت بلا ضجيج مرافق (ريح، اهتزاز بعيد) يبقى منخفضاً. عدّل K وعتبات التشغيل/الإيقاف بالأسفل حسب ما تلقاه ميدانياً — هذا المؤشر تجريبي وحسّاس لضبط الحقل.</div>
+  </div>
+
+  <div class="card" id="filterCard" style="display:none">
+    <h3>🚫 مرشح الأصوات المعروفة (بصمة صوتية)</h3>
+    <div class="thRow">
+      <label>تفعيل التصفية الحيّة</label>
+      <input type="checkbox" id="filterEnableChk" checked style="width:20px;height:20px;">
+    </div>
+    <div class="statusBig" id="filterLiveStatus" style="color:#fff;">لا توجد بصمات مسجَّلة بعد</div>
+    <div class="note" id="filterRecStatus" style="margin-bottom:10px;"></div>
+
+    <div class="thRow"><label>🧍 صوت إنسان (كلام/سعال/خطى)</label>
+      <button class="btn secondary" id="rec_human" style="width:auto;padding:6px 12px;font-size:11px;">🎙️ سجّل 3ث</button>
+      <span class="val" id="stat_human" style="width:auto;">غير مسجَّلة</span>
+    </div>
+    <div class="thRow"><label>🧊 مكيّف/تكييف</label>
+      <button class="btn secondary" id="rec_ac" style="width:auto;padding:6px 12px;font-size:11px;">🎙️ سجّل 3ث</button>
+      <span class="val" id="stat_ac" style="width:auto;">غير مسجَّلة</span>
+    </div>
+    <div class="thRow"><label>🚗 سيارة</label>
+      <button class="btn secondary" id="rec_car" style="width:auto;padding:6px 12px;font-size:11px;">🎙️ سجّل 3ث</button>
+      <span class="val" id="stat_car" style="width:auto;">غير مسجَّلة</span>
+    </div>
+    <div class="thRow"><label>🐾 حيوان</label>
+      <button class="btn secondary" id="rec_animal" style="width:auto;padding:6px 12px;font-size:11px;">🎙️ سجّل 3ث</button>
+      <span class="val" id="stat_animal" style="width:auto;">غير مسجَّلة</span>
+    </div>
+    <div class="thRow">
+      <input type="text" id="customProfileName" placeholder="بصمة مخصّصة، مثلاً: طائرة" style="flex:2; background:#0a0f18; color:#fff; border:1px solid var(--line); border-radius:6px; padding:6px;">
+      <button class="btn secondary" id="rec_custom" style="width:auto;padding:6px 12px;font-size:11px;">🎙️ سجّل 3ث</button>
+    </div>
+    <div class="thRow">
+      <label>عتبة التشابه (SIMILARITY_THRESHOLD)</label>
+      <input type="range" id="th_simThresh" min="0.5" max="0.99" step="0.01" value="0.85">
+      <span class="val" id="v_simThresh">0.85</span>
+    </div>
+    <button class="btn danger" id="clearProfilesBtn" style="margin-top:6px;">🗑️ مسح كل البصمات</button>
+    <div class="note">هذا النظام "يتعلّم" من عيّنات حقيقية تسجّلها بنفسك في الميدان — اجعل التكييف يعمل فعلاً وقت التسجيل، أو تكلّم بصوت طبيعي قريب من الميكروفون، أو مرّر سيارة قريبة. ليس خوارزمية ذكاء اصطناعي جاهزة تعرف كل الأصوات مسبقاً — كل ما سجّلت بصمة أدق، كل ما كانت التصفية أدق. أثناء رصد بصمة معروفة، تُتجاهل تلك الدورة كلياً من حسابات الدمدمة/النفير/الاهتزاز.</div>
+  </div>
+
+  <div class="card" id="chartCard" style="display:none">
+    <h3>📊 رسم بياني: طيف الصوت كل 5 ثوانٍ (بحسب المسافة) + منحنى تردد الذروة</h3>
+    <div class="thRow">
+      <label>استعمل GPS لتحديد المسافة تلقائياً</label>
+      <input type="checkbox" id="gpsAutoChk" style="width:20px;height:20px;">
+    </div>
+    <div class="row2">
+      <button class="btn secondary" id="gpsSetRefBtn">📍 حفظ نقطة المرجع (قف عندها الآن)</button>
+    </div>
+    <div class="note" id="gpsStatus">لم تُحفظ أي نقطة مرجعية بعد.</div>
+    <div class="meterLabel"><span>المسافة الحيّة (GPS)</span><b id="gpsLiveDist">—</b></div>
+    <div class="thRow">
+      <label>المسافة الحالية (يدوي — يُتجاهل إذا GPS مفعّل)</label>
+      <select id="distanceSelect" style="flex:2; background:#0a0f18; color:#e8ecf5; border:1px solid var(--line); border-radius:8px; padding:6px;">
+        <option value="500">500 م</option>
+        <option value="400">400 م</option>
+        <option value="300">300 م</option>
+        <option value="200">200 م</option>
+        <option value="100">100 م</option>
+        <option value="50">50 م</option>
+        <option value="0">0 م (عندك/محطة)</option>
+        <option value="custom">مخصّص</option>
+      </select>
+      <input type="number" id="distanceCustom" placeholder="م" style="width:70px; display:none; background:#0a0f18; color:#fff; border:1px solid var(--line); border-radius:6px; padding:4px;">
+    </div>
+    <div class="row2">
+      <button class="btn" id="chartStartBtn">▶️ ابدأ التسجيل التلقائي (كل 5 ثوانٍ)</button>
+      <button class="btn danger" id="chartResetBtn">🗑️ إعادة تصفير الرسم</button>
+    </div>
+    <div class="note" id="chartStatus">التسجيل التلقائي متوقف.</div>
+
+    <h3 style="margin-top:14px;">🌈 منحنيات الطيف (كل عيّنة = خط بلون مختلف، موسومة بالمسافة — آخر 10 عيّنات)</h3>
+    <canvas id="spectrumChart" width="700" height="260" style="width:100%; height:220px; background:#0a0f18; border:1px solid var(--line); border-radius:10px;"></canvas>
+    <div id="spectrumLegend" style="font-size:11px; margin-top:6px; display:flex; flex-wrap:wrap; gap:8px; color:#dfe6ff;"></div>
+
+    <h3 style="margin-top:14px;">📈 منحنى تردد الذروة عبر الزمن (موسوم بالمسافة عند كل نقطة)</h3>
+    <canvas id="peakFreqChart" width="700" height="200" style="width:100%; height:180px; background:#0a0f18; border:1px solid var(--line); border-radius:10px;"></canvas>
+
+    <div class="row2" style="margin-top:8px;">
+      <button class="btn secondary" id="exportSpectrumImgBtn">📤 تصدير رسم الطيف (PNG)</button>
+      <button class="btn secondary" id="exportPeakImgBtn">📤 تصدير منحنى التردد (PNG)</button>
+    </div>
+    <div class="note">اختر المسافة الحالية من القائمة (وحدّثها وهي تتغيّر)، فعّل "ابدأ التسجيل التلقائي"، وكل 5 ثوانٍ تُضاف عيّنة جديدة: منحنى كامل لشكل الطيف اللحظي (بلون مختلف) + نقطة على منحنى تردد الذروة موسومة بالمسافة التي اخترتها في تلك اللحظة.</div>
+  </div>
+
   <div class="card" id="thCard" style="display:none">
     <h3>⚙️ عتبات قابلة للتعديل مباشرة (بلا حاجة لتعديل الكود)</h3>
+
 
     <div class="thRow">
       <label>عتبة صعود الدمدمة (RISE_DELTA)</label>
@@ -133,6 +255,26 @@
       <input type="range" id="th_hornProlonged" min="800" max="3000" step="50" value="1500">
       <span class="val" id="v_hornProlonged">1500</span>
     </div>
+    <div class="thRow">
+      <label>قوة التضخيم الأسي للاهتزاز (K_VIB_EXP)</label>
+      <input type="range" id="th_kVibExp" min="0.5" max="10" step="0.1" value="3">
+      <span class="val" id="v_kVibExp">3</span>
+    </div>
+    <div class="thRow">
+      <label>عتبة تشغيل الاهتزاز القوي (VIB_SEUIL_ON)</label>
+      <input type="range" id="th_vibOn" min="0.001" max="0.3" step="0.001" value="0.02">
+      <span class="val" id="v_vibOn">0.02</span>
+    </div>
+    <div class="thRow">
+      <label>عتبة إيقاف الاهتزاز القوي (VIB_SEUIL_OFF)</label>
+      <input type="range" id="th_vibOff" min="0.001" max="0.3" step="0.001" value="0.01">
+      <span class="val" id="v_vibOff">0.01</span>
+    </div>
+    <div class="thRow">
+      <label>عتبة التغيّر المفاجئ في التردد (×N ، FREQ_JUMP_RATIO)</label>
+      <input type="range" id="th_freqJump" min="2" max="50" step="0.5" value="10">
+      <span class="val" id="v_freqJump">10</span>
+    </div>
     <div class="note">غيّر القيم وأنت تسمع قطاراً حقيقياً أو نفيراً حقيقياً، وشاهد فوراً هل يُرصد أم لا — هذه القيم لا تُحفظ تلقائياً، دوّن أفضل قيم توصّلت إليها ميدانياً لنعيدها في qitari لاحقاً.</div>
   </div>
 
@@ -165,6 +307,28 @@
   const BASS_MIN_HZ = 20, BASS_MAX_HZ = 250;
   const MIC_CYCLE_MS = 150;
 
+  // ---------- مؤشر الاهتزاز الفائق الدقة (مضخَّم أسياً بضجيج عالي التردد) ----------
+  let K_VIB_EXP = 3, VIB_SEUIL_ON = 0.02, VIB_SEUIL_OFF = 0.01;
+  const VIB_MIN_HZ = 5, VIB_MAX_HZ = 120, HIGHNOISE_MIN_HZ = 500;
+  let vibPulseOn = false, vibPulseStartAt = 0, vibPulsePeak = 0;
+
+  // ---------- مرشح الأصوات المعروفة (بصمة صوتية) ----------
+  let profiles = {};
+  let FILTER_ENABLED = true;
+  let SIMILARITY_THRESHOLD = 0.85;
+  let recordingProfile = null, recordingAccum = null, recordingCount = 0, recordingUntil = 0;
+
+  // ---------- كاشف التغيّر المفاجئ في التردد (×N) ----------
+  let FREQ_JUMP_RATIO = 10;
+  const FREQ_REF_ALPHA = 0.02, FREQ_ALERT_COOLDOWN_MS = 2000, FREQ_MIN_DB = -55;
+  let freqRef = null, lastFreqAlertAt = 0;
+
+  // ---------- الرسم البياني: طيف كل 5 ثوانٍ بحسب المسافة + منحنى تردد الذروة ----------
+  let chartSamples = [];
+  let chartTimer = null, chartRunning = false;
+  const CHART_COLORS = ['#ffb300','#7ee787','#7ecbff','#e040fb','#ff5d5d','#ffd54f','#4fc3f7','#aed581','#ba68c8','#f06292'];
+  let GPS_AUTO_ENABLED = false, gpsRef = null, gpsWatchId = null, gpsLiveDistance = null;
+
   const FAMILIES = [
     {label:'جرار ديزل خطوط رئيسية (EMD GT18LC-2 / GT18CU-2)', min:300, max:370},
     {label:'جرار ديزل خطوط رئيسية (Alsthom / Traction Export)', min:350, max:420},
@@ -191,6 +355,10 @@
   bindSlider('th_hornOff','v_hornOff', v=>HORN_SEUIL_OFF=v);
   bindSlider('th_hornLong','v_hornLong', v=>HORN_LONG_MS=v);
   bindSlider('th_hornProlonged','v_hornProlonged', v=>HORN_PROLONGED_MS=v);
+  bindSlider('th_kVibExp','v_kVibExp', v=>K_VIB_EXP=v, true);
+  bindSlider('th_vibOn','v_vibOn', v=>VIB_SEUIL_ON=v, true);
+  bindSlider('th_vibOff','v_vibOff', v=>VIB_SEUIL_OFF=v, true);
+  bindSlider('th_freqJump','v_freqJump', v=>FREQ_JUMP_RATIO=v, true);
 
   // ---------- حالة آلة الدمدمة (rumble rise/peak/fall) ----------
   let phase = 'baseline', baseline = null, riseStartAt = 0, peakVal = 0;
@@ -200,6 +368,8 @@
   let hornPulses = [];
 
   let stream=null, ctx=null, source=null, analyser=null, freqData=null, loopTimer=null;
+  let bassMax = 0, hornMax = 0;
+  let floatFreqData=null, binHzGlobal=0, freqLoopHandle=null;
 
   function bassEnergy(){
     analyser.getByteFrequencyData(freqData);
@@ -224,6 +394,277 @@
     for(let i=lowBin;i<=highBin;i++){ if(freqData[i]>bestVal){ bestVal=freqData[i]; bestBin=i; } }
     return bestBin*binHz;
   }
+
+  // ---------- مقياس التردد الدقيق (Fréquencemètre) ----------
+  function bandLinearAvgFromFloat(minHz, maxHz){
+    const binHz = binHzGlobal;
+    const nyquistHz = ctx.sampleRate/2 - 50;
+    const lowBin = Math.max(1, Math.round(minHz/binHz));
+    const capMax = Math.min(maxHz, nyquistHz);
+    const highBin = Math.min(floatFreqData.length-1, Math.max(lowBin+1, Math.round(capMax/binHz)));
+    let sum=0,n=0;
+    for(let i=lowBin;i<=highBin;i++){
+      const lin = Math.pow(10, floatFreqData[i]/20); // dBFS → سعة خطية دقيقة (0..~1)
+      sum += lin; n++;
+    }
+    return n?sum/n:0;
+  }
+  function buildLogBands(minHz, maxHz, n){
+    const bands=[]; const logMin=Math.log(minHz), logMax=Math.log(maxHz);
+    for(let i=0;i<n;i++){
+      const lo = Math.exp(logMin + (logMax-logMin)*i/n);
+      const hi = Math.exp(logMin + (logMax-logMin)*(i+1)/n);
+      bands.push([lo,hi]);
+    }
+    return bands;
+  }
+  const COARSE_BANDS = buildLogBands(20, 4000, 40);
+  function coarseSpectrumFromFloat(){
+    const vec = new Float32Array(COARSE_BANDS.length);
+    for(let b=0;b<COARSE_BANDS.length;b++) vec[b] = bandLinearAvgFromFloat(COARSE_BANDS[b][0], COARSE_BANDS[b][1]);
+    return vec;
+  }
+  function normalizeVec(vec){
+    let norm=0; for(let i=0;i<vec.length;i++) norm+=vec[i]*vec[i];
+    norm=Math.sqrt(norm);
+    const out=new Float32Array(vec.length);
+    if(norm<1e-9) return out;
+    for(let i=0;i<vec.length;i++) out[i]=vec[i]/norm;
+    return out;
+  }
+  function cosineSim(a,b){ let dot=0; for(let i=0;i<a.length;i++) dot+=a[i]*b[i]; return dot; }
+  function bestProfileMatch(vec){
+    let bestName=null, bestSim=-1;
+    for(const name in profiles){
+      const sim = cosineSim(vec, profiles[name].vector);
+      if(sim>bestSim){ bestSim=sim; bestName=name; }
+    }
+    return {name:bestName, sim:bestSim};
+  }
+  function updateProfileStatusUI(){
+    ['human','ac','car','animal'].forEach(k=>{
+      const el = document.getElementById('stat_'+k);
+      if(el) el.textContent = profiles[k] ? '✅ مسجَّلة' : 'غير مسجَّلة';
+    });
+  }
+  function startProfileRecording(name, label){
+    if(!analyser){ alert('فعّل الميكروفون أولاً.'); return; }
+    recordingProfile = {name, label};
+    recordingAccum = new Float32Array(COARSE_BANDS.length).fill(0);
+    recordingCount = 0;
+    recordingUntil = Date.now()+3000;
+  }
+
+  function getFreqRangeBounds(){
+    const mode = document.getElementById('freqRange').value;
+    if(mode==='bass') return [BASS_MIN_HZ, BASS_MAX_HZ];
+    if(mode==='horn') return [HORN_MIN_HZ, HORN_MAX_HZ];
+    if(mode==='custom'){
+      const mn = parseFloat(document.getElementById('freqCustomMin').value)||20;
+      const mx = parseFloat(document.getElementById('freqCustomMax').value)||5000;
+      return [Math.min(mn,mx), Math.max(mn,mx)];
+    }
+    return [20, 5000];
+  }
+  function preciseFrequency(minHz, maxHz){
+    analyser.getFloatFrequencyData(floatFreqData);
+    const binHz = binHzGlobal;
+    const lowBin = Math.max(1, Math.round(minHz/binHz));
+    const highBin = Math.min(floatFreqData.length-2, Math.max(lowBin+1, Math.round(maxHz/binHz)));
+    let bestBin=lowBin, bestVal=-Infinity;
+    for(let i=lowBin;i<=highBin;i++){ if(floatFreqData[i]>bestVal){ bestVal=floatFreqData[i]; bestBin=i; } }
+    let freq = bestBin*binHz;
+    // استيفاء قطعي مكافئ (parabolic interpolation) لدقة تحت مستوى الحاوية
+    if(bestBin>lowBin && bestBin<highBin){
+      const y1=floatFreqData[bestBin-1], y2=floatFreqData[bestBin], y3=floatFreqData[bestBin+1];
+      const denom = (y1 - 2*y2 + y3);
+      if(denom !== 0 && isFinite(denom)){
+        const delta = 0.5*(y1-y3)/denom;
+        if(Math.abs(delta)<1) freq = (bestBin+delta)*binHz;
+      }
+    }
+    return {freq, db:bestVal};
+  }
+  function freqMeterTick(){
+    if(analyser && floatFreqData){
+      const [mn,mx] = getFreqRangeBounds();
+      const {freq, db} = preciseFrequency(mn, mx);
+      const big = document.getElementById('freqBig');
+      big.textContent = freq.toFixed(2)+' Hz';
+      big.style.color = db < FREQ_MIN_DB ? 'var(--muted)' : '#fff';
+      document.getElementById('freqDb').textContent = db.toFixed(1)+' dBFS';
+
+      // ---- كاشف التغيّر المفاجئ في التردد (×N) ----
+      if(db >= FREQ_MIN_DB && freq > 1){
+        if(freqRef===null){
+          freqRef = freq;
+        } else {
+          const ratio = freq >= freqRef ? (freq/Math.max(freqRef,1)) : (freqRef/Math.max(freq,1));
+          const now = Date.now();
+          if(ratio >= FREQ_JUMP_RATIO && (now-lastFreqAlertAt) > FREQ_ALERT_COOLDOWN_MS){
+            lastFreqAlertAt = now;
+            const alertEl = document.getElementById('freqAlert');
+            alertEl.style.display='block';
+            alertEl.textContent = '⚠️ تغيّر تردد مفاجئ ×'+ratio.toFixed(1)+' — من '+freqRef.toFixed(1)+'Hz إلى '+freq.toFixed(1)+'Hz';
+            addLog('freq', 'تغيّر مفاجئ ×'+ratio.toFixed(1)+' — من '+freqRef.toFixed(1)+'Hz إلى '+freq.toFixed(1)+'Hz');
+          }
+          freqRef = freqRef*(1-FREQ_REF_ALPHA) + freq*FREQ_REF_ALPHA;
+        }
+      }
+    }
+    freqLoopHandle = requestAnimationFrame(freqMeterTick);
+  }
+  function startFreqMeterLoop(){
+    document.getElementById('freqCard').style.display='block';
+    freqRef = null; lastFreqAlertAt = 0;
+    if(freqLoopHandle) cancelAnimationFrame(freqLoopHandle);
+    freqMeterTick();
+  }
+
+  function haversineMeters(lat1,lon1,lat2,lon2){
+    const R=6371000;
+    const toRad = d=>d*Math.PI/180;
+    const dLat=toRad(lat2-lat1), dLon=toRad(lon2-lon1);
+    const a = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)*Math.sin(dLon/2);
+    return R*2*Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  }
+  function startGpsWatch(){
+    if(gpsWatchId!==null) navigator.geolocation.clearWatch(gpsWatchId);
+    gpsWatchId = navigator.geolocation.watchPosition(function(pos){
+      if(!gpsRef) return;
+      gpsLiveDistance = haversineMeters(gpsRef.lat, gpsRef.lng, pos.coords.latitude, pos.coords.longitude);
+      document.getElementById('gpsLiveDist').textContent = gpsLiveDistance.toFixed(0)+' م (دقة GPS ±'+Math.round(pos.coords.accuracy)+'م)';
+    }, function(err){
+      document.getElementById('gpsStatus').textContent = '⚠️ خطأ GPS: '+err.message;
+    }, {enableHighAccuracy:true, maximumAge:1000});
+  }
+  function setGpsRef(){
+    if(!navigator.geolocation){ alert('هذا المتصفح لا يدعم GPS.'); return; }
+    navigator.geolocation.getCurrentPosition(function(pos){
+      gpsRef = {lat:pos.coords.latitude, lng:pos.coords.longitude};
+      document.getElementById('gpsStatus').textContent = '✅ نقطة المرجع محفوظة (دقة ±'+Math.round(pos.coords.accuracy)+'م) — كل مسافة GPS من الآن تُحسب من هذه النقطة.';
+      startGpsWatch();
+    }, function(err){
+      document.getElementById('gpsStatus').textContent = '⚠️ تعذّر الوصول لـGPS: '+err.message;
+    }, {enableHighAccuracy:true, timeout:10000});
+  }
+  function currentDistanceLabel(){
+    if(GPS_AUTO_ENABLED && gpsLiveDistance!==null){
+      return Math.round(gpsLiveDistance)+'م(GPS)';
+    }
+    const sel = document.getElementById('distanceSelect');
+    if(sel.value==='custom'){
+      const v = document.getElementById('distanceCustom').value;
+      return v ? v+'م' : 'مخصّص';
+    }
+    return sel.value+'م';
+  }
+
+  function captureChartSample(){
+    if(!analyser) return;
+    try{ analyser.getFloatFrequencyData(floatFreqData); }catch(e){ return; }
+    const binHz = binHzGlobal;
+    const nyquist = ctx.sampleRate/2;
+    const maxPlotHz = Math.min(3000, nyquist-50);
+    const spectrum = [];
+    const nPoints = 80;
+    const logMin = Math.log(20), logMax = Math.log(maxPlotHz);
+    for(let i=0;i<=nPoints;i++){
+      const hz = Math.exp(logMin + (logMax-logMin)*i/nPoints);
+      const bin = Math.max(0, Math.min(floatFreqData.length-1, Math.round(hz/binHz)));
+      spectrum.push({hz, db: floatFreqData[bin]});
+    }
+    let bestBin=1, bestVal=-Infinity;
+    const hiBin = Math.min(floatFreqData.length-1, Math.round(maxPlotHz/binHz));
+    for(let i=1;i<=hiBin;i++){ if(floatFreqData[i]>bestVal){ bestVal=floatFreqData[i]; bestBin=i; } }
+    const peakFreq = bestBin*binHz;
+
+    chartSamples.push({ t: Date.now(), distance: currentDistanceLabel(), spectrum, peakFreq, peakDb: bestVal });
+    drawSpectrumChart();
+    drawPeakFreqChart();
+    document.getElementById('chartStatus').textContent = 'عدد العيّنات المسجَّلة: '+chartSamples.length+' — آخر مسافة: '+currentDistanceLabel();
+  }
+
+  function drawSpectrumChart(){
+    const canvas = document.getElementById('spectrumChart');
+    const cw = canvas.width, ch = canvas.height;
+    const c = canvas.getContext('2d');
+    c.clearRect(0,0,cw,ch);
+    const marginL=40, marginB=24, marginT=10, marginR=10;
+    const plotW = cw-marginL-marginR, plotH = ch-marginT-marginB;
+    const dbMin=-100, dbMax=0;
+    const hzMin=20, hzMax=3000;
+    function xOf(hz){ return marginL + (Math.log(hz)-Math.log(hzMin))/(Math.log(hzMax)-Math.log(hzMin))*plotW; }
+    function yOf(db){ return marginT + (dbMax-db)/(dbMax-dbMin)*plotH; }
+    c.strokeStyle = '#26314a'; c.lineWidth=1;
+    c.beginPath(); c.moveTo(marginL,marginT); c.lineTo(marginL,marginT+plotH); c.lineTo(marginL+plotW,marginT+plotH); c.stroke();
+    c.fillStyle='#8f96b8'; c.font='10px monospace';
+    [20,100,300,1000,3000].forEach(hz=>{
+      if(hz>=hzMin&&hz<=hzMax){
+        const x=xOf(hz);
+        c.strokeStyle='#182234'; c.beginPath(); c.moveTo(x,marginT); c.lineTo(x,marginT+plotH); c.stroke();
+        c.fillStyle='#8f96b8'; c.fillText(hz+'Hz', x-14, ch-6);
+      }
+    });
+    [0,-25,-50,-75,-100].forEach(db=>{ const y=yOf(db); c.fillText(db+'dB', 2, y+3); });
+
+    const toShow = chartSamples.slice(-10);
+    toShow.forEach((s,idx)=>{
+      const color = CHART_COLORS[idx % CHART_COLORS.length];
+      c.strokeStyle = color; c.lineWidth = 1.5;
+      c.beginPath();
+      s.spectrum.forEach((p,i)=>{
+        const x=xOf(p.hz), y=yOf(Math.max(dbMin,p.db));
+        if(i===0) c.moveTo(x,y); else c.lineTo(x,y);
+      });
+      c.stroke();
+    });
+
+    const legend = document.getElementById('spectrumLegend');
+    legend.innerHTML = toShow.map((s,idx)=>{
+      const color = CHART_COLORS[idx % CHART_COLORS.length];
+      const d = new Date(s.t);
+      const pad = n=>String(n).padStart(2,'0');
+      const timeStr = pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+      return '<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;background:'+color+';border-radius:2px;display:inline-block;"></span>'+s.distance+' ('+timeStr+')</span>';
+    }).join('');
+  }
+
+  function drawPeakFreqChart(){
+    const canvas = document.getElementById('peakFreqChart');
+    const cw = canvas.width, ch = canvas.height;
+    const c = canvas.getContext('2d');
+    c.clearRect(0,0,cw,ch);
+    const marginL=50, marginB=24, marginT=10, marginR=10;
+    const plotW=cw-marginL-marginR, plotH=ch-marginT-marginB;
+    if(!chartSamples.length) return;
+    const freqs = chartSamples.map(s=>s.peakFreq);
+    let fMin=Math.min.apply(null,freqs), fMax=Math.max.apply(null,freqs);
+    if(fMax-fMin<10){ fMin-=5; fMax+=5; }
+    function xOf(i){ return marginL + (chartSamples.length<=1?0:(i/(chartSamples.length-1))*plotW); }
+    function yOf(f){ return marginT + (fMax-f)/(fMax-fMin)*plotH; }
+    c.strokeStyle='#26314a'; c.lineWidth=1;
+    c.beginPath(); c.moveTo(marginL,marginT); c.lineTo(marginL,marginT+plotH); c.lineTo(marginL+plotW,marginT+plotH); c.stroke();
+    c.fillStyle='#8f96b8'; c.font='10px monospace';
+    c.fillText(fMax.toFixed(0)+'Hz', 2, marginT+8);
+    c.fillText(fMin.toFixed(0)+'Hz', 2, marginT+plotH);
+
+    c.strokeStyle='#ffb300'; c.lineWidth=2;
+    c.beginPath();
+    chartSamples.forEach((s,i)=>{ const x=xOf(i), y=yOf(s.peakFreq); if(i===0) c.moveTo(x,y); else c.lineTo(x,y); });
+    c.stroke();
+
+    chartSamples.forEach((s,i)=>{
+      const x=xOf(i), y=yOf(s.peakFreq);
+      c.fillStyle='#ffb300';
+      c.beginPath(); c.arc(x,y,3,0,Math.PI*2); c.fill();
+      c.fillStyle='#dfe6ff'; c.font='9px monospace';
+      c.fillText(s.distance, x-10, y-6);
+    });
+  }
+  document.getElementById('freqRange').addEventListener('change', function(){
+    document.getElementById('customRangeRow').style.display = this.value==='custom' ? 'flex' : 'none';
+  });
   function matchFamily(freqHz){
     const matches = FAMILIES.filter(f=> freqHz>=f.min && freqHz<=f.max);
     if(!matches.length) return null;
@@ -266,9 +707,11 @@
     const timeStr = pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds());
     logEntries.push({time:timeStr, type, details});
     logEmpty.style.display = 'none';
+    const tagClass = type==='horn' ? 'horn' : (type==='vib' ? 'vib' : (type==='freq' ? 'freq' : 'rumble'));
+    const tagLabel = type==='horn' ? '📯 نفير' : (type==='vib' ? '📳 اهتزاز' : (type==='freq' ? '⚠️ تردد' : '🔊 دمدمة'));
     const tr = document.createElement('tr');
     tr.innerHTML = '<td style="font-family:monospace">'+timeStr+'</td>'
-      + '<td><span class="tag '+(type==='horn'?'horn':'rumble')+'">'+(type==='horn'?'📯 نفير':'🔊 دمدمة')+'</span></td>'
+      + '<td><span class="tag '+tagClass+'">'+tagLabel+'</span></td>'
       + '<td>'+details+'</td>';
     logTable.appendChild(tr);
     document.getElementById('logWrap').scrollTop = document.getElementById('logWrap').scrollHeight;
@@ -277,6 +720,49 @@
   function micCycle(){
     if(!analyser) return;
     const now = Date.now();
+
+    // نجيب بيانات الطيف الدقيقة مرة واحدة فقط لهذه الدورة (تُستعمل للبصمة والاهتزاز)
+    try{ analyser.getFloatFrequencyData(floatFreqData); }catch(e){ return; }
+
+    // ---- تسجيل بصمة صوتية جارٍ؟ ----
+    if(recordingProfile){
+      const vec = coarseSpectrumFromFloat();
+      for(let i=0;i<vec.length;i++) recordingAccum[i]+=vec[i];
+      recordingCount++;
+      const remaining = Math.max(0, recordingUntil-now);
+      document.getElementById('filterRecStatus').textContent = '🎙️ يسجّل بصمة "'+recordingProfile.label+'"... '+(remaining/1000).toFixed(1)+'ث متبقية — تأكد أن الصوت يعمل الآن!';
+      if(now>=recordingUntil){
+        const avg = new Float32Array(recordingAccum.length);
+        for(let i=0;i<avg.length;i++) avg[i]=recordingAccum[i]/Math.max(1,recordingCount);
+        profiles[recordingProfile.name] = {vector: normalizeVec(avg), label: recordingProfile.label};
+        document.getElementById('filterRecStatus').textContent = '✅ تم حفظ بصمة "'+recordingProfile.label+'"';
+        updateProfileStatusUI();
+        recordingProfile=null;
+      }
+    }
+
+    // ---- مرشح الأصوات المعروفة (بصمة صوتية) ----
+    let filterActive=false, filterMatch=null, filterSim=0;
+    if(FILTER_ENABLED && Object.keys(profiles).length){
+      const curVec = normalizeVec(coarseSpectrumFromFloat());
+      const m = bestProfileMatch(curVec);
+      filterSim = m.sim;
+      if(m.name && m.sim>=SIMILARITY_THRESHOLD){ filterActive=true; filterMatch=profiles[m.name].label; }
+    }
+    const filterStatusEl = document.getElementById('filterLiveStatus');
+    if(filterStatusEl){
+      filterStatusEl.textContent = filterActive
+        ? '🚫 يُصفّى الآن — يشابه "'+filterMatch+'" بنسبة '+(filterSim*100).toFixed(0)+'%'
+        : (Object.keys(profiles).length ? '✅ لا يوجد ضجيج معروف حالياً (أفضل تشابه: '+(filterSim*100).toFixed(0)+'%)' : 'لا توجد بصمات مسجَّلة بعد');
+    }
+    if(filterActive){
+      // نتجاهل كل رصد الدمدمة/النفير/الاهتزاز لهذه الدورة كلياً، لكن نعرض قراءة خام للمتابعة
+      let vraw=0; try{ vraw=bassEnergy(); }catch(e){}
+      document.getElementById('bassNum').textContent = vraw.toFixed(1);
+      document.getElementById('rumbleStatus').textContent = '🚫 مُصفّى (ضجيج معروف)';
+      return;
+    }
+
     let val;
     try{ val = bassEnergy(); }catch(e){ return; }
 
@@ -324,21 +810,56 @@
       }
     }
 
+    // ---- مؤشر الاهتزاز الفائق الدقة (مضخَّم أسياً بضجيج >500Hz) ----
+    let vibBase=0, vibHigh=0, vibAmp=1, vibFinal=0;
+    try{
+      vibBase = bandLinearAvgFromFloat(VIB_MIN_HZ, VIB_MAX_HZ);
+      vibHigh = bandLinearAvgFromFloat(HIGHNOISE_MIN_HZ, ctx.sampleRate/2);
+      vibAmp = Math.exp(K_VIB_EXP * vibHigh);
+      vibFinal = vibBase * vibAmp;
+    }catch(e){}
+
+    if(!vibPulseOn && vibFinal>=VIB_SEUIL_ON){
+      vibPulseOn=true; vibPulseStartAt=now; vibPulsePeak=vibFinal;
+      addLog('vib', 'بدء اهتزاز قوي — مؤشر='+vibFinal.toFixed(5)+' (أساس='+vibBase.toFixed(5)+'، تضخيم ×'+vibAmp.toFixed(2)+')');
+    } else if(vibPulseOn){
+      if(vibFinal>vibPulsePeak) vibPulsePeak=vibFinal;
+      if(vibFinal<VIB_SEUIL_OFF){
+        vibPulseOn=false;
+        addLog('vib', 'انتهاء اهتزاز قوي — القيمة القصوى='+vibPulsePeak.toFixed(5)+'، مدة '+((now-vibPulseStartAt)/1000).toFixed(1)+'ث');
+      }
+    }
+
     // ---- تحديث الواجهة الحيّة ----
+    if(val>bassMax) bassMax = val;
+    if(hornVal>hornMax) hornMax = hornVal;
     document.getElementById('bassNum').textContent = val.toFixed(1);
     document.getElementById('baselineNum').textContent = baseline.toFixed(1);
+    document.getElementById('bassMaxNum').textContent = bassMax.toFixed(1);
     document.getElementById('bassBar').style.width = Math.min(100, val/255*100)+'%';
     const phaseTxt = phase==='rising' ? '📈 صعود...' : (phase==='falling' ? '📉 نزول...' : '🎚️ هدوء');
     document.getElementById('rumbleStatus').textContent = phaseTxt;
 
     document.getElementById('hornNum').textContent = hornVal.toFixed(1);
+    document.getElementById('hornMaxNum').textContent = hornMax.toFixed(1);
     document.getElementById('hornBar').style.width = Math.min(100, hornVal/255*100)+'%';
     document.getElementById('hornStatus').textContent = hornPulseOn ? '📯 نفير جارٍ الآن...' : 'لا نفير حالياً';
+
+    document.getElementById('vibBaseNum').textContent = vibBase.toFixed(6);
+    document.getElementById('vibHighNum').textContent = vibHigh.toFixed(6);
+    document.getElementById('vibAmpNum').textContent = '×'+vibAmp.toFixed(3);
+    document.getElementById('vibFinalNum').textContent = vibFinal.toFixed(6);
+    document.getElementById('vibBar').style.width = Math.min(100, (vibFinal/(VIB_SEUIL_ON*3))*100)+'%';
+    document.getElementById('vibStatus').textContent = vibPulseOn ? '📳 اهتزاز قوي جارٍ...' : '🎚️ هادئ';
   }
 
   async function activerMicrophone(){
     try{
-      stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      stream = await navigator.mediaDevices.getUserMedia({audio:{
+        echoCancellation:false,
+        noiseSuppression:false,
+        autoGainControl:false
+      }});
     }catch(e){
       const el = document.getElementById('permErr');
       el.style.display='block';
@@ -348,15 +869,22 @@
     ctx = new (window.AudioContext||window.webkitAudioContext)();
     source = ctx.createMediaStreamSource(stream);
     analyser = ctx.createAnalyser();
-    analyser.fftSize = 2048;
+    analyser.fftSize = 8192;
     analyser.smoothingTimeConstant = 0.6;
     source.connect(analyser);
     freqData = new Uint8Array(analyser.frequencyBinCount);
+    floatFreqData = new Float32Array(analyser.frequencyBinCount);
+    binHzGlobal = ctx.sampleRate / analyser.fftSize;
+    document.getElementById('binRes').textContent = binHzGlobal.toFixed(3)+' Hz/bin (قبل الاستيفاء)';
+    startFreqMeterLoop();
     loopTimer = setInterval(micCycle, MIC_CYCLE_MS);
 
     document.getElementById('startBtn').textContent = '🎙️ الميكروفون يعمل الآن';
     document.getElementById('startBtn').disabled = true;
     document.getElementById('liveCard').style.display='block';
+    document.getElementById('vibCard').style.display='block';
+    document.getElementById('filterCard').style.display='block';
+    document.getElementById('chartCard').style.display='block';
     document.getElementById('thCard').style.display='block';
     document.getElementById('logCard').style.display='block';
   }
@@ -364,7 +892,7 @@
   document.getElementById('startBtn').addEventListener('click', activerMicrophone);
 
   document.getElementById('exportBtn').addEventListener('click', function(){
-    const text = logEntries.map(e=> '['+e.time+'] '+(e.type==='horn'?'نفير':'دمدمة')+' — '+e.details).join('\n');
+    const text = logEntries.map(e=> '['+e.time+'] '+(e.type==='horn'?'نفير':(e.type==='vib'?'اهتزاز':(e.type==='freq'?'تغيّر تردد':'دمدمة')))+' — '+e.details).join('\n');
     if(!text){ alert('لا يوجد أي حدث مسجَّل بعد لتصديره.'); return; }
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(function(){
@@ -386,6 +914,59 @@
     logTable.querySelectorAll('tr:not(:first-child)').forEach(tr=>tr.remove());
     logEmpty.style.display='block';
     document.getElementById('lastDetection').textContent = 'لا يوجد رصد بعد.';
+  });
+
+  document.getElementById('rec_human').addEventListener('click', ()=>startProfileRecording('human','صوت إنسان'));
+  document.getElementById('rec_ac').addEventListener('click', ()=>startProfileRecording('ac','مكيّف/تكييف'));
+  document.getElementById('rec_car').addEventListener('click', ()=>startProfileRecording('car','سيارة'));
+  document.getElementById('rec_animal').addEventListener('click', ()=>startProfileRecording('animal','حيوان'));
+  document.getElementById('rec_custom').addEventListener('click', function(){
+    const nm = document.getElementById('customProfileName').value.trim();
+    if(!nm){ alert('اكتب اسم البصمة المخصّصة أولاً.'); return; }
+    startProfileRecording('custom_'+nm, nm);
+  });
+  document.getElementById('filterEnableChk').addEventListener('change', function(){ FILTER_ENABLED = this.checked; });
+  bindSlider('th_simThresh','v_simThresh', v=>SIMILARITY_THRESHOLD=v, true);
+  document.getElementById('clearProfilesBtn').addEventListener('click', function(){
+    if(!confirm('مسح كل البصمات المسجَّلة؟')) return;
+    profiles = {};
+    updateProfileStatusUI();
+    document.getElementById('filterLiveStatus').textContent = 'لا توجد بصمات مسجَّلة بعد';
+  });
+
+  document.getElementById('gpsAutoChk').addEventListener('change', function(){ GPS_AUTO_ENABLED = this.checked; });
+  document.getElementById('gpsSetRefBtn').addEventListener('click', setGpsRef);
+  document.getElementById('distanceSelect').addEventListener('change', function(){
+    document.getElementById('distanceCustom').style.display = this.value==='custom' ? 'inline-block' : 'none';
+  });
+  document.getElementById('chartStartBtn').addEventListener('click', function(){
+    if(!analyser){ alert('فعّل الميكروفون أولاً.'); return; }
+    if(chartRunning){
+      chartRunning=false; clearInterval(chartTimer); chartTimer=null;
+      this.textContent = '▶️ ابدأ التسجيل التلقائي (كل 5 ثوانٍ)';
+      document.getElementById('chartStatus').textContent = 'التسجيل التلقائي متوقف. عدد العيّنات: '+chartSamples.length;
+    } else {
+      chartRunning=true;
+      captureChartSample();
+      chartTimer = setInterval(captureChartSample, 5000);
+      this.textContent = '⏸️ إيقاف التسجيل التلقائي';
+      document.getElementById('chartStatus').textContent = 'يسجّل عيّنة كل 5 ثوانٍ...';
+    }
+  });
+  document.getElementById('chartResetBtn').addEventListener('click', function(){
+    if(!confirm('مسح كل عيّنات الرسم البياني؟')) return;
+    chartSamples = [];
+    drawSpectrumChart(); drawPeakFreqChart();
+    document.getElementById('spectrumLegend').innerHTML='';
+    document.getElementById('chartStatus').textContent='تم المسح. عدد العيّنات: 0';
+  });
+  document.getElementById('exportSpectrumImgBtn').addEventListener('click', function(){
+    const canvas = document.getElementById('spectrumChart');
+    const a = document.createElement('a'); a.href=canvas.toDataURL('image/png'); a.download='spectrum_chart.png'; a.click();
+  });
+  document.getElementById('exportPeakImgBtn').addEventListener('click', function(){
+    const canvas = document.getElementById('peakFreqChart');
+    const a = document.createElement('a'); a.href=canvas.toDataURL('image/png'); a.download='peak_freq_chart.png'; a.click();
   });
 })();
 </script>
