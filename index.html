@@ -112,6 +112,43 @@
     <div class="note">التردد يُحسب بتقنية "الاستيفاء القطعي المكافئ" (parabolic interpolation) حول أقوى حاوية FFT، فيعطي دقة أفضل من مجرد دقة الحاوية الخام. إذا الشدة (dBFS) ضعيفة جداً (أقل من ‎-55) فالقراءة غير موثوقة — راجعها كضجيج.</div>
   </div>
 
+  <div class="card" id="rawFreqCard" style="display:none">
+    <h3>🧭 مقياس تردد خام (إبرة تناظرية — بلا أي تعديل)</h3>
+    <div class="note">مقياس منفصل تماماً عن الأول أعلاه: لا استيفاء (parabolic)، لا ثبات (sticky)، لا أي تنعيم — فقط أقوى حاوية FFT كما هي، كل إطار (~60 مرة/ثانية)، على كامل المدى الصوتي (20-5000Hz).</div>
+    <svg viewBox="0 0 300 180" style="width:100%; max-width:320px; display:block; margin:8px auto;">
+      <path d="M 30 160 A 120 120 0 0 1 270 160" fill="none" stroke="#26314a" stroke-width="14"/>
+      <g font-size="10" fill="#8f96b8" text-anchor="middle">
+        <text x="30" y="175">20</text>
+        <text x="75" y="80">200</text>
+        <text x="150" y="30">700</text>
+        <text x="225" y="80">2500</text>
+        <text x="270" y="175">5000</text>
+      </g>
+      <line id="rawNeedle" x1="150" y1="160" x2="150" y2="45" stroke="var(--gold)" stroke-width="3" transform="rotate(-90 150 160)"/>
+      <circle cx="150" cy="160" r="7" fill="var(--gold)"/>
+    </svg>
+    <div class="statusBig" id="rawFreqNum" style="font-size:24px; color:#fff;">— Hz</div>
+    <div class="meterLabel"><span>شدة الذروة الخام (dBFS)</span><b id="rawFreqDb">—</b></div>
+  </div>
+
+  <div class="card" id="stepCard" style="display:none">
+    <h3>🔢 مؤشر النطاق الرقمي (كل 300Hz = رقم)</h3>
+    <div class="note">القاعدة: أقل من 300Hz = 0 ، من 300 إلى 600 = 1 ، من 600 إلى 900 = 2 ، وهكذا (floor(التردد الخام/300)).</div>
+    <div class="statusBig" id="stepNum" style="font-size:48px; color:var(--gold);">0</div>
+    <div class="meterLabel"><span>النطاق الحالي (Hz)</span><b id="stepRangeTxt">0 - 300</b></div>
+  </div>
+
+  <div class="card" id="counterCard" style="display:none">
+    <h3>🧮 عداد المرور (كل مرور دمدمة مكتمل = +1)</h3>
+    <div class="statusBig" id="passageCountNum" style="font-size:48px; color:#fff;">0</div>
+    <div class="meterLabel"><span>الزمن منذ بدء الجلسة</span><b id="sessionElapsed">00:00</b></div>
+    <div class="row2">
+      <button class="btn secondary" id="passageMinusBtn">➖ تصحيح (-1)</button>
+      <button class="btn secondary" id="passagePlusBtn">➕ تصحيح (+1)</button>
+    </div>
+    <div class="note">يزيد تلقائياً +1 عند كل مرور دمدمة مكتمل، ويُسجَّل في السجل مع الزمن منذ بدء الجلسة. استعمل الزرين لتصحيح العدّاد يدوياً إذا رصد خطأ أو فاتك مرور حقيقي.</div>
+  </div>
+
   <div class="card" id="vibCard" style="display:none">
     <h3>📳 مؤشر الاهتزاز الفائق الدقة (مضخَّم أسياً بضجيج &gt;500Hz)</h3>
     <div class="statusBig" id="vibStatus" style="color:#fff;">🎚️ هادئ</div>
@@ -275,6 +312,16 @@
       <input type="range" id="th_freqJump" min="2" max="50" step="0.5" value="10">
       <span class="val" id="v_freqJump">10</span>
     </div>
+    <div class="thRow">
+      <label>ثبات مقياس التردد (STICKY_MARGIN_DB) — 0 = بلا ثبات</label>
+      <input type="range" id="th_stickyMargin" min="0" max="15" step="0.5" value="3">
+      <span class="val" id="v_stickyMargin">3</span>
+    </div>
+    <div class="thRow">
+      <label>عتبة صمت المقياس الخام (RAW_SILENCE_DB)</label>
+      <input type="range" id="th_rawSilence" min="-90" max="-20" step="1" value="-55">
+      <span class="val" id="v_rawSilence">-55</span>
+    </div>
     <div class="note">غيّر القيم وأنت تسمع قطاراً حقيقياً أو نفيراً حقيقياً، وشاهد فوراً هل يُرصد أم لا — هذه القيم لا تُحفظ تلقائياً، دوّن أفضل قيم توصّلت إليها ميدانياً لنعيدها في qitari لاحقاً.</div>
   </div>
 
@@ -321,6 +368,10 @@
   // ---------- كاشف التغيّر المفاجئ في التردد (×N) ----------
   let FREQ_JUMP_RATIO = 10;
   const FREQ_REF_ALPHA = 0.02, FREQ_ALERT_COOLDOWN_MS = 2000, FREQ_MIN_DB = -55;
+  const FREQ_STEP_HZ = 300;
+  let stepLastValue = null, stepLastChangeAt = 0;
+  const STEP_RESET_MS = 5000;
+  let RAW_SILENCE_DB = -55;
   let freqRef = null, lastFreqAlertAt = 0;
 
   // ---------- الرسم البياني: طيف كل 5 ثوانٍ بحسب المسافة + منحنى تردد الذروة ----------
@@ -359,9 +410,24 @@
   bindSlider('th_vibOn','v_vibOn', v=>VIB_SEUIL_ON=v, true);
   bindSlider('th_vibOff','v_vibOff', v=>VIB_SEUIL_OFF=v, true);
   bindSlider('th_freqJump','v_freqJump', v=>FREQ_JUMP_RATIO=v, true);
+  bindSlider('th_stickyMargin','v_stickyMargin', v=>STICKY_MARGIN_DB=v, true);
+  bindSlider('th_rawSilence','v_rawSilence', v=>RAW_SILENCE_DB=v, true);
 
   // ---------- حالة آلة الدمدمة (rumble rise/peak/fall) ----------
   let phase = 'baseline', baseline = null, riseStartAt = 0, peakVal = 0;
+
+  // ---------- عداد المرور (كل مرور دمدمة مكتمل = +1) ----------
+  let passageCount = 0, sessionStartAt = null;
+  function formatElapsed(ms){
+    const s = Math.max(0, Math.floor(ms/1000));
+    const mm = String(Math.floor(s/60)).padStart(2,'0');
+    const ss = String(s%60).padStart(2,'0');
+    return mm+':'+ss;
+  }
+  function updatePassageCounterUI(){
+    const el = document.getElementById('passageCountNum');
+    if(el) el.textContent = passageCount;
+  }
 
   // ---------- حالة النفير (نفيرات منفصلة + جملة صوتية) ----------
   let hornPulseOn = false, hornPulseStartAt = 0, hornPulsePeakVal = 0, hornPulsePeakFreq = 0;
@@ -466,33 +532,103 @@
     }
     return [20, 5000];
   }
-  function preciseFrequency(minHz, maxHz){
-    analyser.getFloatFrequencyData(floatFreqData);
+  let stickyTrackFreq = null;
+  let STICKY_MARGIN_DB = 3;
+  function preciseFrequencyFromData(minHz, maxHz){
     const binHz = binHzGlobal;
     const lowBin = Math.max(1, Math.round(minHz/binHz));
     const highBin = Math.min(floatFreqData.length-2, Math.max(lowBin+1, Math.round(maxHz/binHz)));
     let bestBin=lowBin, bestVal=-Infinity;
     for(let i=lowBin;i<=highBin;i++){ if(floatFreqData[i]>bestVal){ bestVal=floatFreqData[i]; bestBin=i; } }
-    let freq = bestBin*binHz;
+
+    let chosenBin=bestBin, chosenVal=bestVal;
+    if(stickyTrackFreq!==null){
+      let stickyBin = Math.round(stickyTrackFreq/binHz);
+      stickyBin = Math.max(lowBin, Math.min(highBin, stickyBin));
+      const stickyVal = floatFreqData[stickyBin];
+      if((bestVal - stickyVal) < STICKY_MARGIN_DB){
+        chosenBin = stickyBin; chosenVal = stickyVal;
+      }
+    }
+
+    let freq = chosenBin*binHz;
     // استيفاء قطعي مكافئ (parabolic interpolation) لدقة تحت مستوى الحاوية
-    if(bestBin>lowBin && bestBin<highBin){
-      const y1=floatFreqData[bestBin-1], y2=floatFreqData[bestBin], y3=floatFreqData[bestBin+1];
+    if(chosenBin>lowBin && chosenBin<highBin){
+      const y1=floatFreqData[chosenBin-1], y2=floatFreqData[chosenBin], y3=floatFreqData[chosenBin+1];
       const denom = (y1 - 2*y2 + y3);
       if(denom !== 0 && isFinite(denom)){
         const delta = 0.5*(y1-y3)/denom;
-        if(Math.abs(delta)<1) freq = (bestBin+delta)*binHz;
+        if(Math.abs(delta)<1) freq = (chosenBin+delta)*binHz;
       }
     }
-    return {freq, db:bestVal};
+    stickyTrackFreq = freq;
+    return {freq, db:chosenVal};
+  }
+  function rawDominantFrequency(minHz, maxHz){
+    const binHz = binHzGlobal;
+    const lowBin = Math.max(1, Math.round(minHz/binHz));
+    const highBin = Math.min(floatFreqData.length-1, Math.max(lowBin+1, Math.round(maxHz/binHz)));
+    let bestBin=lowBin, bestVal=-Infinity;
+    for(let i=lowBin;i<=highBin;i++){ if(floatFreqData[i]>bestVal){ bestVal=floatFreqData[i]; bestBin=i; } }
+    return {freq: bestBin*binHz, db: bestVal};
+  }
+  function freqToNeedleDeg(freq, minHz, maxHz){
+    const f = Math.max(minHz, Math.min(maxHz, freq));
+    const t = (Math.log(f)-Math.log(minHz))/(Math.log(maxHz)-Math.log(minHz));
+    return -90 + t*180;
   }
   function freqMeterTick(){
     if(analyser && floatFreqData){
+      analyser.getFloatFrequencyData(floatFreqData);
       const [mn,mx] = getFreqRangeBounds();
-      const {freq, db} = preciseFrequency(mn, mx);
+      const {freq, db} = preciseFrequencyFromData(mn, mx);
       const big = document.getElementById('freqBig');
       big.textContent = freq.toFixed(2)+' Hz';
       big.style.color = db < FREQ_MIN_DB ? 'var(--muted)' : '#fff';
       document.getElementById('freqDb').textContent = db.toFixed(1)+' dBFS';
+
+      // ---- مقياس التردد الخام (إبرة) — بلا استيفاء، بلا sticky، بلا أي تعديل ----
+      const raw = rawDominantFrequency(20, 5000);
+      const needle = document.getElementById('rawNeedle');
+      const rawTxt = document.getElementById('rawFreqNum');
+      const rawDbTxt = document.getElementById('rawFreqDb');
+      if(raw.db >= RAW_SILENCE_DB){
+        if(needle){
+          const deg = freqToNeedleDeg(raw.freq, 20, 5000);
+          needle.setAttribute('transform', 'rotate('+deg.toFixed(2)+' 150 160)');
+          needle.setAttribute('stroke', 'var(--gold)');
+        }
+        if(rawTxt){ rawTxt.textContent = raw.freq.toFixed(1)+' Hz'; rawTxt.style.color='#fff'; }
+        if(rawDbTxt) rawDbTxt.textContent = raw.db.toFixed(1)+' dBFS';
+      } else {
+        if(needle) needle.setAttribute('stroke', 'var(--muted)');
+        if(rawTxt){ rawTxt.textContent = '🔇 صامت'; rawTxt.style.color='var(--muted)'; }
+        if(rawDbTxt) rawDbTxt.textContent = raw.db.toFixed(1)+' dBFS (تحت عتبة الصمت)';
+      }
+
+      // ---- مؤشر النطاق الرقمي (كل 300Hz = رقم) ----
+      const stepIdx = Math.floor(Math.max(0,raw.freq)/FREQ_STEP_HZ);
+      const stepNumEl = document.getElementById('stepNum');
+      const stepRangeEl = document.getElementById('stepRangeTxt');
+      if(raw.db >= RAW_SILENCE_DB){
+        const nowTs = Date.now();
+        if(stepLastValue===null || stepIdx!==stepLastValue){
+          stepLastValue = stepIdx;
+          stepLastChangeAt = nowTs;
+        }
+        const held = nowTs - stepLastChangeAt;
+        const displayedStep = (held >= STEP_RESET_MS) ? 0 : stepIdx;
+        if(stepNumEl) stepNumEl.textContent = displayedStep;
+        if(stepRangeEl){
+          stepRangeEl.textContent = (held>=STEP_RESET_MS && stepIdx!==0)
+            ? ((stepIdx*FREQ_STEP_HZ)+' - '+((stepIdx+1)*FREQ_STEP_HZ)+' (نفس الصوت مستمر — أُعيد الضبط لـ0)')
+            : ((stepIdx*FREQ_STEP_HZ)+' - '+((stepIdx+1)*FREQ_STEP_HZ));
+        }
+      } else {
+        stepLastValue = null;
+        if(stepNumEl) stepNumEl.textContent = '—';
+        if(stepRangeEl) stepRangeEl.textContent = '—';
+      }
 
       // ---- كاشف التغيّر المفاجئ في التردد (×N) ----
       if(db >= FREQ_MIN_DB && freq > 1){
@@ -516,7 +652,9 @@
   }
   function startFreqMeterLoop(){
     document.getElementById('freqCard').style.display='block';
-    freqRef = null; lastFreqAlertAt = 0;
+    document.getElementById('rawFreqCard').style.display='block';
+    document.getElementById('stepCard').style.display='block';
+    freqRef = null; lastFreqAlertAt = 0; stickyTrackFreq = null;
     if(freqLoopHandle) cancelAnimationFrame(freqLoopHandle);
     freqMeterTick();
   }
@@ -780,8 +918,11 @@
       else if(val <= baseline + FALL_BACK_DELTA){
         const duration = now-riseStartAt, amplitude = peakVal-baseline;
         if(amplitude>=MIN_RISE_AMPLITUDE && duration>=MIN_DURATION_MS && duration<=MAX_DURATION_MS){
-          addLog('rumble', 'مرور مكتمل — مدة '+(duration/1000).toFixed(1)+'ث، ارتفاع '+amplitude.toFixed(0));
-          document.getElementById('lastDetection').textContent = '🔊 آخر رصد دمدمة: مرور مكتمل بمدة '+(duration/1000).toFixed(1)+'ث';
+          passageCount++;
+          const elapsedTxt = formatElapsed(now - (sessionStartAt||now));
+          addLog('rumble', 'مرور رقم '+passageCount+' — مدة '+(duration/1000).toFixed(1)+'ث، ارتفاع '+amplitude.toFixed(0)+' — عند '+elapsedTxt+' من بدء الجلسة');
+          document.getElementById('lastDetection').textContent = '🔊 آخر رصد دمدمة: مرور رقم '+passageCount+' بمدة '+(duration/1000).toFixed(1)+'ث';
+          updatePassageCounterUI();
         }
         phase='baseline'; baseline=val;
       }
@@ -845,6 +986,9 @@
     document.getElementById('hornBar').style.width = Math.min(100, hornVal/255*100)+'%';
     document.getElementById('hornStatus').textContent = hornPulseOn ? '📯 نفير جارٍ الآن...' : 'لا نفير حالياً';
 
+    const elapsedEl = document.getElementById('sessionElapsed');
+    if(elapsedEl && sessionStartAt) elapsedEl.textContent = formatElapsed(now - sessionStartAt);
+
     document.getElementById('vibBaseNum').textContent = vibBase.toFixed(6);
     document.getElementById('vibHighNum').textContent = vibHigh.toFixed(6);
     document.getElementById('vibAmpNum').textContent = '×'+vibAmp.toFixed(3);
@@ -877,12 +1021,14 @@
     binHzGlobal = ctx.sampleRate / analyser.fftSize;
     document.getElementById('binRes').textContent = binHzGlobal.toFixed(3)+' Hz/bin (قبل الاستيفاء)';
     startFreqMeterLoop();
+    sessionStartAt = Date.now();
     loopTimer = setInterval(micCycle, MIC_CYCLE_MS);
 
     document.getElementById('startBtn').textContent = '🎙️ الميكروفون يعمل الآن';
     document.getElementById('startBtn').disabled = true;
     document.getElementById('liveCard').style.display='block';
     document.getElementById('vibCard').style.display='block';
+    document.getElementById('counterCard').style.display='block';
     document.getElementById('filterCard').style.display='block';
     document.getElementById('chartCard').style.display='block';
     document.getElementById('thCard').style.display='block';
@@ -934,6 +1080,14 @@
     document.getElementById('filterLiveStatus').textContent = 'لا توجد بصمات مسجَّلة بعد';
   });
 
+  document.getElementById('passagePlusBtn').addEventListener('click', function(){
+    passageCount++; updatePassageCounterUI();
+    addLog('rumble', 'تصحيح يدوي +1 — العدّاد الآن '+passageCount);
+  });
+  document.getElementById('passageMinusBtn').addEventListener('click', function(){
+    passageCount = Math.max(0, passageCount-1); updatePassageCounterUI();
+    addLog('rumble', 'تصحيح يدوي -1 — العدّاد الآن '+passageCount);
+  });
   document.getElementById('gpsAutoChk').addEventListener('change', function(){ GPS_AUTO_ENABLED = this.checked; });
   document.getElementById('gpsSetRefBtn').addEventListener('click', setGpsRef);
   document.getElementById('distanceSelect').addEventListener('change', function(){
